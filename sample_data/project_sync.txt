@@ -1,0 +1,11 @@
+Project Sync Notes - AI Desktop Agent Architecture
+Date: June 20, 2026
+
+Architecture Decisions:
+- Primary LLM: Gemma 4 running locally via Ollama with function calling API.
+- Cloud Fallback: Google AI Studio Gemini / Gemma API with GOOGLE_AI_API_KEY.
+- Embeddings: sentence-transformers/all-MiniLM-L6-v2 + FAISS vector store.
+- Frontend: Next.js App Router, Tailwind CSS, Framer Motion, real-time SSE Activity Timeline.
+
+Status:
+All initial modules designed. Ready for benchmark validation.

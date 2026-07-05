@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-base: #12151C;
+    --bg-surface: #1A1F2B;
+    --border-color: #2A3142;
+    --accent-amber: #C77B3D;
+    --accent-blue: #5B8DBE;
+    --text-primary: #E8E6E0;
+    --text-muted: #8C96A8;
+  }
+}
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+/* Monospace Font Utility */
+.font-mono-tech {
+  font-family: 'JetBrains Mono', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+
+/* Nexus Surface Panel */
+.nexus-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+/* Ambient Nexus Network Motion Background */
+.nexus-ambient-bg {
+  background-color: #12151C;
+  background-image: 
+    radial-gradient(rgba(199, 123, 61, 0.05) 1px, transparent 1px),
+    radial-gradient(rgba(91, 139, 190, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: 0 0, 16px 16px;
+  animation: bgPulse 24s ease-in-out infinite alternate;
+}
+
+@keyframes bgPulse {
+  0% { background-position: 0 0, 16px 16px; }
+  100% { background-position: 16px 16px, 32px 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nexus-ambient-bg {
+    animation: none !important;
+  }
+}
+
+/* Solid Copper-Amber Action Buttons */
+.btn-nexus-primary {
+  background-color: #C77B3D;
+  color: #FFFFFF;
+  border-radius: 4px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.btn-nexus-primary:hover {
+  background-color: #d88947;
+}
+.btn-nexus-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-nexus-secondary {
+  background-color: #2A3142;
+  color: #E8E6E0;
+  border-radius: 4px;
+  border: 1px solid #3A4358;
+  transition: background-color 0.15s ease;
+}
+.btn-nexus-secondary:hover {
+  background-color: #353E54;
+}
+
+/* Technical Monospace Scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #12151C;
+}
+::-webkit-scrollbar-thumb {
+  background: #2A3142;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #C77B3D;
+}

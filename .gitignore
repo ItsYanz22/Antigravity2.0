@@ -1,0 +1,47 @@
+# Node & Web Frontend
+node_modules/
+.next/
+out/
+build/
+dist/
+.vercel
+.npm
+
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv/
+.pytest_cache/
+.coverage
+
+# Databases & Vector Index
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+gemma_nexus.db
+gemma_nexus.db-shm
+gemma_nexus.db-wal
+faiss_index/
+
+# Environment Variables & Secrets
+.env
+*.env
+!.env.example
+
+# User Uploads (Keep directory structure via .gitkeep)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# System & OS Files
+.DS_Store
+Thumbs.db
+*.log
+.system_generated/
