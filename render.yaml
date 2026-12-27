@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: gemma-nexus
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements-cloud.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/system/health
+    envVars:
+      - key: GEMMA_PROVIDER
+        value: google_ai
+      - key: GOOGLE_AI_MODEL
+        value: gemma-4
+      - key: DEMO_MODE
+        value: "true"
+      - key: GOOGLE_AI_API_KEY
+        sync: false

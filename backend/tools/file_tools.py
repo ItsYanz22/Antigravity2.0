@@ -35,6 +35,19 @@ def resolve_workspace_path(path_str: str) -> Path:
 def is_path_allowed(target_path: str) -> bool:
     try:
         resolved = resolve_workspace_path(target_path)
+        if settings.demo_mode:
+            project_root = Path(__file__).resolve().parent.parent.parent
+            demo_roots = [
+                (project_root / "sample_data").resolve(),
+                (Path.cwd() / "uploads").resolve(),
+            ]
+            for root in demo_roots:
+                try:
+                    resolved.relative_to(root)
+                    return True
+                except ValueError:
+                    continue
+            return False
         for root in settings.allowed_paths:
             try:
                 allowed_root = Path(root).resolve()
@@ -62,13 +75,20 @@ class SearchFilesTool(BaseTool):
 
     async def execute(self, query: str = "", extensions: Optional[List[str]] = None, directory: Optional[str] = None, recursive: bool = True) -> ToolResult:
         search_roots = []
-        if directory:
+        project_root = Path(__file__).resolve().parent.parent.parent
+        sample_data_dir = project_root / "sample_data"
+        if settings.demo_mode:
+            # Sandbox hosted demo searches strictly to bundled sample_data
+            if sample_data_dir.exists():
+                search_roots.append(sample_data_dir)
+        elif directory:
             p_dir = Path(directory).resolve()
             if p_dir.exists():
                 search_roots.append(p_dir)
         else:
             # Multi-root workspace scanning
             default_roots = [
+                sample_data_dir,
                 Path.cwd(),
                 Path.cwd() / "sample_data",
                 Path.home() / "Desktop",
@@ -80,7 +100,7 @@ class SearchFilesTool(BaseTool):
                     search_roots.append(r)
 
         if not search_roots:
-            search_roots = [Path.home()]
+            search_roots = [sample_data_dir if settings.demo_mode else Path.home()]
 
         # Tokenize query for flexible matching (e.g. "resume OR CV" -> ["resume", "cv"])
         raw_query = query.strip().lower()

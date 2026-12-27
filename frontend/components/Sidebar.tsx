@@ -78,15 +78,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {healthStatus?.status === 'ok' ? (
               <span className="text-emerald-400 flex items-center gap-1 text-[10px]">
                 <CheckCircle2 className="w-3 h-3 shrink-0" />
-                <span className="truncate">Connected to {provider === 'ollama' ? 'gemma4:latest' : 'gemma-4'} — local</span>
+                <span className="truncate">
+                  {provider === 'ollama'
+                    ? 'Connected to gemma4:latest — local'
+                    : 'Connected to gemma-4 — cloud'}
+                </span>
               </span>
             ) : healthStatus?.status === 'missing_model' ? (
               <span className="text-amber-400 flex items-center gap-1 text-[10px]">
                 <AlertCircle className="w-3 h-3 shrink-0" />
                 <span className="truncate">gemma4 not pulled</span>
               </span>
+            ) : healthStatus?.status === 'missing_key' ? (
+              <span className="text-amber-400 flex items-center gap-1 text-[10px]">
+                <AlertCircle className="w-3 h-3 shrink-0" />
+                <span className="truncate">Google AI API key missing</span>
+              </span>
+            ) : healthStatus?.status === 'unreachable' ? (
+              <span className="text-red-400 flex items-center gap-1 text-[10px]">
+                <AlertCircle className="w-3 h-3 shrink-0" />
+                <span className="truncate">Backend unreachable</span>
+              </span>
             ) : (
-              <span className="text-[#8C96A8] text-[10px]">gemma4:latest</span>
+              <span className="text-[#8C96A8] text-[10px]">Checking backend...</span>
             )}
           </p>
         </div>

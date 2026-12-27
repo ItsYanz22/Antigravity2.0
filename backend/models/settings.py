@@ -10,6 +10,7 @@ class AppSettingsSchema(BaseModel):
     temperature: float = 0.2
     max_tokens: int = 2048
     offline_mode: bool = False
+    demo_mode: bool = False
     ocr_language: str = "eng"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     workspace_roots: list[str] = []

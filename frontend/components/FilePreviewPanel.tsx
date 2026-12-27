@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { FileText, Image as ImageIcon, X, ExternalLink, RefreshCw } from 'lucide-react';
+import { API_BASE } from '../lib/api';
 
 interface FilePreviewPanelProps {
   filePath: string | null;
@@ -30,7 +31,7 @@ export const FilePreviewPanel: React.FC<FilePreviewPanelProps> = ({ filePath, on
   const fetchTextContent = async (path: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`http://localhost:8000/api/search?q=${encodeURIComponent(path)}`);
+      const res = await fetch(`${API_BASE}/api/search?q=${encodeURIComponent(path)}`);
       const data = await res.json();
       if (data.results && data.results.length > 0) {
         setContent(data.results[0].chunk_text);
@@ -47,7 +48,7 @@ export const FilePreviewPanel: React.FC<FilePreviewPanelProps> = ({ filePath, on
   const fetchPdfContent = async (path: string) => {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:8000/api/pdf', {
+      const res = await fetch(`${API_BASE}/api/pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path })

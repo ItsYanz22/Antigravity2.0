@@ -16,15 +16,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   const [googleAiKey, setGoogleAiKey] = useState('');
   const [offlineMode, setOfflineMode] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
+      setSaveError(null);
       fetchSettings().then(data => {
         if (data) {
           setProvider(data.gemma_provider || 'ollama');
           setOllamaUrl(data.ollama_base_url || 'http://localhost:11434');
           setGoogleAiKey(data.google_ai_api_key || '');
           setOfflineMode(data.offline_mode || false);
+          setDemoMode(Boolean(data.demo_mode));
+        } else {
+          setSaveError('Unable to reach backend server to load current settings.');
         }
       });
     }
@@ -33,12 +39,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   if (!isOpen) return null;
 
   const handleSave = async () => {
-    await saveSettings({
+    setSaveError(null);
+    const res = await saveSettings({
       gemma_provider: provider,
       ollama_base_url: ollamaUrl,
       google_ai_api_key: googleAiKey,
       offline_mode: offlineMode
     });
+    if (!res.ok) {
+      setSaveError(res.error || 'Failed to save settings.');
+      return;
+    }
     setSavedSuccess(true);
     setTimeout(() => {
       setSavedSuccess(false);
@@ -137,10 +148,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           />
         </div>
 
+        {/* Save Error / Demo Mode Notice */}
+        {(demoMode || saveError) && (
+          <div className="p-2.5 rounded bg-[#12151C] border border-amber-500/40 text-[11px] text-amber-300 font-sans">
+            {saveError || 'Hosted demo mode is active: server provider settings are read-only.'}
+          </div>
+        )}
+
         {/* Save Button */}
         <button
           onClick={handleSave}
-          className="w-full btn-nexus-primary py-2 text-xs flex items-center justify-center gap-1.5"
+          disabled={demoMode}
+          className="w-full btn-nexus-primary py-2 text-xs flex items-center justify-center gap-1.5 disabled:opacity-40"
         >
           {savedSuccess ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
           <span>{savedSuccess ? 'Settings Saved' : 'Save Configuration'}</span>

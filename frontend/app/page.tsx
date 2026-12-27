@@ -77,6 +77,12 @@ export default function Home() {
 
   const handleNewChat = async () => {
     const newChat = await createNewChat("New Session");
+    if (!newChat) {
+      setConnectionError({
+        message: "Can't reach the Gemma Nexus backend server right now. If hosted on Render free tier, it may be waking up or failed to start (HTTP 502)."
+      });
+      return;
+    }
     setChats([newChat, ...chats]);
     setActiveChatId(newChat.id);
     setMessages([]);
@@ -96,6 +102,12 @@ export default function Home() {
     let chatId = activeChatId;
     if (!chatId) {
       const newChat = await createNewChat(text.slice(0, 30));
+      if (!newChat) {
+        setConnectionError({
+          message: "Can't reach the Gemma Nexus backend server to start a session. Please check that the backend is online."
+        });
+        return;
+      }
       chatId = newChat.id;
       setActiveChatId(chatId);
       setChats([newChat, ...chats]);

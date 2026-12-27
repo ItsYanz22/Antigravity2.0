@@ -10,15 +10,21 @@ class GemmaClient:
     """Unified client abstracting both Ollama local Gemma 4 and Google AI Studio cloud API."""
 
     def __init__(self):
-        self.provider = settings.gemma_provider
+        self.provider = self._normalize_provider(settings.gemma_provider)
         self.ollama_url = settings.ollama_base_url.rstrip('/')
         self.ollama_model = settings.ollama_model
         self.google_ai_key = settings.google_ai_api_key
         self.google_ai_model = settings.google_ai_model
         self.offline_mode = settings.offline_mode
 
+    def _normalize_provider(self, provider: str) -> str:
+        p = (provider or "ollama").strip().lower()
+        if p in ("google_ai_studio", "google", "gemini"):
+            return "google_ai"
+        return p
+
     def reload_config(self):
-        self.provider = settings.gemma_provider
+        self.provider = self._normalize_provider(settings.gemma_provider)
         self.ollama_url = settings.ollama_base_url.rstrip('/')
         self.ollama_model = settings.ollama_model
         self.google_ai_key = settings.google_ai_api_key

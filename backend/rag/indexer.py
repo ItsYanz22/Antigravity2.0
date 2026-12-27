@@ -22,8 +22,13 @@ class WorkspaceIndexer:
             return {"status": "already_indexing"}
 
         self.is_indexing = True
-        # Prioritize local sample_data & workspace directory for instant non-blocking indexing
-        scan_roots = roots or [str(Path.cwd() / "sample_data"), str(Path.cwd())]
+        project_root = Path(__file__).resolve().parent.parent.parent
+        sample_data_dir = project_root / "sample_data"
+        # In DEMO_MODE, only index bundled sample_data so we never scan the cloud server filesystem
+        if settings.demo_mode:
+            scan_roots = roots or [str(sample_data_dir)]
+        else:
+            scan_roots = roots or [str(sample_data_dir), str(Path.cwd() / "sample_data"), str(Path.cwd())]
         indexed_count = 0
         skipped_count = 0
 

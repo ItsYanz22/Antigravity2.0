@@ -25,7 +25,7 @@ export interface ToolStepEvent {
   citations?: string[];
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 export async function fetchHealth() {
   try {
@@ -48,13 +48,19 @@ export async function fetchHistory(): Promise<ChatSession[]> {
   }
 }
 
-export async function createNewChat(title?: string): Promise<ChatSession> {
-  const res = await fetch(`${API_BASE}/api/chat/new`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: title || 'New Session' })
-  });
-  return await res.json();
+export async function createNewChat(title?: string): Promise<ChatSession | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/chat/new`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: title || 'New Session' })
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) {
+    console.error('Failed to create chat:', e);
+    return null;
+  }
 }
 
 export async function deleteChatSession(chat_id: string): Promise<boolean> {
@@ -70,17 +76,36 @@ export async function deleteChatSession(chat_id: string): Promise<boolean> {
 }
 
 export async function fetchSettings() {
-  const res = await fetch(`${API_BASE}/api/settings`);
-  return await res.json();
+  try {
+    const res = await fetch(`${API_BASE}/api/settings`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) {
+    console.error('Failed to fetch settings:', e);
+    return null;
+  }
 }
 
-export async function saveSettings(settingsData: any) {
-  const res = await fetch(`${API_BASE}/api/settings`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(settingsData)
-  });
-  return await res.json();
+export async function saveSettings(settingsData: any): Promise<{ ok: boolean; data?: any; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settingsData)
+    });
+    if (!res.ok) {
+      let detail = `Server returned HTTP ${res.status}`;
+      try {
+        const body = await res.json();
+        if (body?.detail) detail = body.detail;
+      } catch {}
+      return { ok: false, error: detail };
+    }
+    return { ok: true, data: await res.json() };
+  } catch (e) {
+    console.error('Failed to save settings:', e);
+    return { ok: false, error: `Can't reach backend server at ${API_BASE}.` };
+  }
 }
 
 export async function confirmAction(confirmation_id: string, approved: boolean) {

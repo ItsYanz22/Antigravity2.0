@@ -9,6 +9,10 @@ class Embedder:
 
     def _load_model(self):
         if self.model is None:
+            if settings.demo_mode:
+                print("[Embedder] DEMO_MODE active — using lightweight fallback embeddings (skipping sentence-transformers).")
+                self.model = "fallback"
+                return
             try:
                 from sentence_transformers import SentenceTransformer
                 self.model = SentenceTransformer(settings.embedding_model_name)
