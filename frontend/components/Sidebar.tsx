@@ -76,12 +76,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           
           <p className="text-[11px] text-[#E8E6E0] truncate">
             {healthStatus?.status === 'ok' ? (
-              <span className="text-emerald-400 flex items-center gap-1 text-[10px]">
+              <span className="text-emerald-400 flex items-center gap-1 text-[10px]" title={healthStatus.message}>
                 <CheckCircle2 className="w-3 h-3 shrink-0" />
                 <span className="truncate">
-                  {provider === 'ollama'
-                    ? 'Connected to gemma4:latest — local'
-                    : 'Connected to gemma-4 — cloud'}
+                  {healthStatus.message || (provider === 'ollama' ? 'Connected to Ollama — local' : 'Connected to Google AI Studio — cloud')}
                 </span>
               </span>
             ) : healthStatus?.status === 'missing_model' ? (
