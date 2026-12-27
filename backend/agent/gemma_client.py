@@ -37,6 +37,18 @@ class GemmaClient:
             return "google_ai"
         return p
 
+    def _normalize_google_model(self, model: str) -> str:
+        raw = (model or "").strip()
+        low = raw.lower()
+        # Keep Gemma 4 strictly for local Ollama; map common/invalid cloud aliases to verified AI Studio IDs
+        if not low or low in ("gemma-4", "gemma4", "gemma4:latest"):
+            return "gemini-3.5-flash-lite"
+        if low in ("gemini 3.0 flash", "gemini-3.0-flash", "gemini 3 flash", "gemini-3-flash"):
+            return "gemini-3-flash-preview"
+        if low.startswith("gemini ") or " " in raw:
+            return raw.lower().replace(" ", "-")
+        return raw
+
     def reload_config(self):
         overrides = _request_overrides.get() or {}
         raw_provider = overrides.get("provider") or overrides.get("gemma_provider") or settings.gemma_provider
@@ -46,7 +58,8 @@ class GemmaClient:
         # Use client-supplied API key only if non-empty; otherwise fall back to server env key
         client_key = (overrides.get("google_ai_api_key") or "").strip()
         self.google_ai_key = client_key if client_key else settings.google_ai_api_key
-        self.google_ai_model = (overrides.get("google_ai_model") or settings.google_ai_model).strip()
+        raw_google_model = overrides.get("google_ai_model") or settings.google_ai_model
+        self.google_ai_model = self._normalize_google_model(raw_google_model)
         if overrides.get("offline_mode") is not None:
             self.offline_mode = bool(overrides.get("offline_mode"))
         else:
@@ -348,7 +361,7 @@ class GemmaClient:
             try:
                 resp = await client.post(url, headers=headers, json=payload)
 
-                # If native tool schema triggers 400 on Google AI Studio (e.g. Gemma or schema quirk),
+                # If native tool schema triggers 400 on Google AI Studio (e.g. schema quirk),
                 # automatically retry using prompt-based tool declarations.
                 if resp.status_code == 400 and tools:
                     print(f"[Google AI] HTTP 400 with native tools for '{self.google_ai_model}': {resp.text[:300]} — retrying with prompt-based tools.")
@@ -360,15 +373,31 @@ class GemmaClient:
                     }
                     resp = await client.post(url, headers=headers, json=fallback_payload)
 
+                # Automatic fallback to gemini-3.5-flash-lite if chosen model is unavailable/retired/overloaded
+                if resp.status_code in (400, 404, 503) and self.google_ai_model != "gemini-3.5-flash-lite":
+                    print(f"[Google AI] HTTP {resp.status_code} for '{self.google_ai_model}' — retrying with 'gemini-3.5-flash-lite'.")
+                    retry_payload = {
+                        "model": "gemini-3.5-flash-lite",
+                        "messages": base_msgs,
+                        "temperature": temperature
+                    }
+                    if tools:
+                        retry_payload["tools"] = tools
+                    resp = await client.post(url, headers=headers, json=retry_payload)
+                    if resp.status_code == 400 and tools:
+                        retry_payload = {
+                            "model": "gemini-3.5-flash-lite",
+                            "messages": self._format_google_messages_with_prompt_tools(messages, tools),
+                            "temperature": temperature
+                        }
+                        resp = await client.post(url, headers=headers, json=retry_payload)
+
                 if resp.status_code >= 400:
                     err_body = resp.text[:1000]
-                    hint = ""
-                    if resp.status_code in (400, 404) and self.google_ai_model == "gemma-4":
-                        hint = " Hint: 'gemma-4' is not a valid Google AI Studio model ID — open Agent Configuration and select e.g. 'gemini-3.8-flash' or 'gemini-2.5-flash'."
                     return {
                         "status": "error",
                         "error_type": f"cloud_http_{resp.status_code}",
-                        "content": f"Google AI Studio HTTP {resp.status_code} (model '{self.google_ai_model}').{hint}",
+                        "content": f"Google AI Studio HTTP {resp.status_code} (model '{self.google_ai_model}').",
                         "last_error": err_body,
                         "tool_calls": [],
                         "usage": {"total_tokens": 0}

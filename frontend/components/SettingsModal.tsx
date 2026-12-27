@@ -11,17 +11,17 @@ interface SettingsModalProps {
 }
 
 const CLOUD_MODEL_PRESETS = [
-  'gemini-3.8-flash',
-  'gemini-4-hydrogen',
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.5-flash',
+  'gemini-flash-lite-latest',
 ];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSettingsSaved }) => {
   const [provider, setProvider] = useState<'ollama' | 'google_ai'>('google_ai');
   const [ollamaUrl, setOllamaUrl] = useState('http://localhost:11434');
   const [googleAiKey, setGoogleAiKey] = useState('');
-  const [googleAiModel, setGoogleAiModel] = useState('gemini-3.8-flash');
+  const [googleAiModel, setGoogleAiModel] = useState('gemini-3.5-flash-lite');
   const [offlineMode, setOfflineMode] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -39,7 +39,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
           setProvider((localOverrides?.provider as 'ollama' | 'google_ai') || serverProvider);
           setOllamaUrl(localOverrides?.ollama_base_url || data.ollama_base_url || 'http://localhost:11434');
           setGoogleAiKey(localOverrides?.google_ai_api_key || data.google_ai_api_key || '');
-          const serverModel = data.google_ai_model === 'gemma-4' ? 'gemini-3.8-flash' : (data.google_ai_model || 'gemini-3.8-flash');
+          const serverModel =
+            !data.google_ai_model || data.google_ai_model === 'gemma-4'
+              ? 'gemini-3.5-flash-lite'
+              : data.google_ai_model;
           setGoogleAiModel(localOverrides?.google_ai_model || serverModel);
           setOfflineMode(
             typeof localOverrides?.offline_mode === 'boolean'
@@ -64,7 +67,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
 
   const handleSave = async () => {
     setSaveError(null);
-    const trimmedModel = googleAiModel.trim() || 'gemini-3.8-flash';
+    const trimmedModel = googleAiModel.trim() || 'gemini-3.5-flash-lite';
     const trimmedKey = googleAiKey.trim();
 
     const overrides = {
@@ -177,7 +180,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
                 type="text"
                 value={googleAiModel}
                 onChange={(e) => setGoogleAiModel(e.target.value)}
-                placeholder="gemini-3.8-flash"
+                placeholder="gemini-3.5-flash-lite"
                 className="w-full bg-[#12151C] border border-[#2A3142] rounded px-3 py-1.5 text-xs text-[#E8E6E0] focus:outline-none focus:border-[#5B8DBE]"
               />
               <div className="flex flex-wrap gap-1 pt-1">

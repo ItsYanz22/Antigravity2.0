@@ -74,6 +74,7 @@ async def root():
     return {
         "app": settings.app_name,
         "version": settings.app_version,
+        "build": "2026-12-27-v2",
         "provider": settings.gemma_provider,
         "status": "online"
     }

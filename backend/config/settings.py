@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     ollama_model: str = "gemma4"
     
     google_ai_api_key: str = Field(default="")
-    google_ai_model: str = "gemini-3.8-flash"
+    google_ai_model: str = "gemini-3.5-flash-lite"
     
     temperature: float = 0.2
     max_tokens: int = 2048

@@ -83,7 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className="truncate">
                   {isOffline || provider === 'ollama'
                     ? `Ollama (${activeModel || 'gemma4:latest'})`
-                    : `Google AI Studio (${activeModel || 'gemini-3.8-flash'})`}
+                    : `Google AI Studio (${activeModel || 'gemini-3.5-flash-lite'})`}
                 </span>
               </span>
             ) : healthStatus?.status === 'missing_model' ? (

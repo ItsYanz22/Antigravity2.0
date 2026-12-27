@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from backend.config.settings import settings
+from backend.agent.gemma_client import gemma_client
 from backend.models.settings import AppSettingsSchema
 from backend.database.session import get_db
 from backend.database.models import AppSettings
@@ -13,12 +14,13 @@ router = APIRouter(prefix="/api/settings", tags=["Settings"])
 async def get_settings(db: AsyncSession = Depends(get_db)):
     if settings.demo_mode:
         # Never expose server API keys in hosted demo mode
+        resolved_cloud_model = gemma_client._normalize_google_model(settings.google_ai_model)
         return AppSettingsSchema(
-            gemma_provider=settings.gemma_provider,
+            gemma_provider=gemma_client._normalize_provider(settings.gemma_provider),
             ollama_base_url=settings.ollama_base_url,
             ollama_model=settings.ollama_model,
             google_ai_api_key="",
-            google_ai_model=settings.google_ai_model,
+            google_ai_model=resolved_cloud_model,
             temperature=settings.temperature,
             max_tokens=settings.max_tokens,
             offline_mode=settings.offline_mode,

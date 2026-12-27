@@ -76,7 +76,11 @@ export default function Home() {
     if (resolvedProvider === 'ollama' || resolvedOffline) {
       setActiveModel(overrides?.ollama_model || data?.ollama_model || 'gemma4:latest');
     } else {
-      setActiveModel(overrides?.google_ai_model || data?.google_ai_model || 'gemini-3.8-flash');
+      const serverModel =
+        !data?.google_ai_model || data?.google_ai_model === 'gemma-4'
+          ? 'gemini-3.5-flash-lite'
+          : data.google_ai_model;
+      setActiveModel(overrides?.google_ai_model || serverModel);
     }
   };
 
