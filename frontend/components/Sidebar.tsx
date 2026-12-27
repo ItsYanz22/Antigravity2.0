@@ -12,6 +12,7 @@ interface SidebarProps {
   onNewChat: () => void;
   onOpenSettings: () => void;
   provider: string;
+  activeModel?: string;
   isOffline: boolean;
 }
 
@@ -23,6 +24,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNewChat,
   onOpenSettings,
   provider,
+  activeModel,
   isOffline
 }) => {
   const [healthStatus, setHealthStatus] = useState<{ status: string; message: string } | null>(null);
@@ -76,10 +78,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           
           <p className="text-[11px] text-[#E8E6E0] truncate">
             {healthStatus?.status === 'ok' ? (
-              <span className="text-emerald-400 flex items-center gap-1 text-[10px]" title={healthStatus.message}>
+              <span className="text-emerald-400 flex items-center gap-1 text-[10px]" title={activeModel || healthStatus.message}>
                 <CheckCircle2 className="w-3 h-3 shrink-0" />
                 <span className="truncate">
-                  {healthStatus.message || (provider === 'ollama' ? 'Connected to Ollama — local' : 'Connected to Google AI Studio — cloud')}
+                  {isOffline || provider === 'ollama'
+                    ? `Ollama (${activeModel || 'gemma4:latest'})`
+                    : `Google AI Studio (${activeModel || 'gemini-3.8-flash'})`}
                 </span>
               </span>
             ) : healthStatus?.status === 'missing_model' ? (

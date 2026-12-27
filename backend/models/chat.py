@@ -18,6 +18,13 @@ class ChatMessageRequest(BaseModel):
     message: str
     image_base64: Optional[str] = None
     file_path: Optional[str] = None
+    # Optional per-request provider overrides (safe for multi-user hosted demo)
+    provider: Optional[str] = None
+    google_ai_model: Optional[str] = None
+    google_ai_api_key: Optional[str] = None
+    ollama_base_url: Optional[str] = None
+    ollama_model: Optional[str] = None
+    offline_mode: Optional[bool] = None
 
 class ToolStepEvent(BaseModel):
     step_type: str  # plan, reason, tool_call_start, tool_call_result, confirmation_required, final_response, error

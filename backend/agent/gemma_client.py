@@ -2,9 +2,23 @@ import json
 import base64
 import re
 import asyncio
+import contextvars
 import httpx
 from typing import AsyncGenerator, Optional, Any
 from backend.config.settings import settings
+
+# Per-request config overrides (isolated per async task / user session)
+_request_overrides: contextvars.ContextVar[Optional[dict[str, Any]]] = contextvars.ContextVar(
+    "gemma_request_overrides", default=None
+)
+
+
+def set_request_overrides(overrides: Optional[dict[str, Any]]) -> contextvars.Token:
+    return _request_overrides.set(overrides)
+
+
+def reset_request_overrides(token: contextvars.Token) -> None:
+    _request_overrides.reset(token)
 
 class GemmaClient:
     """Unified client abstracting both Ollama local Gemma 4 and Google AI Studio cloud API."""
@@ -24,12 +38,19 @@ class GemmaClient:
         return p
 
     def reload_config(self):
-        self.provider = self._normalize_provider(settings.gemma_provider)
-        self.ollama_url = settings.ollama_base_url.rstrip('/')
-        self.ollama_model = settings.ollama_model
-        self.google_ai_key = settings.google_ai_api_key
-        self.google_ai_model = settings.google_ai_model
-        self.offline_mode = settings.offline_mode
+        overrides = _request_overrides.get() or {}
+        raw_provider = overrides.get("provider") or overrides.get("gemma_provider") or settings.gemma_provider
+        self.provider = self._normalize_provider(raw_provider)
+        self.ollama_url = (overrides.get("ollama_base_url") or settings.ollama_base_url).rstrip('/')
+        self.ollama_model = overrides.get("ollama_model") or settings.ollama_model
+        # Use client-supplied API key only if non-empty; otherwise fall back to server env key
+        client_key = (overrides.get("google_ai_api_key") or "").strip()
+        self.google_ai_key = client_key if client_key else settings.google_ai_api_key
+        self.google_ai_model = (overrides.get("google_ai_model") or settings.google_ai_model).strip()
+        if overrides.get("offline_mode") is not None:
+            self.offline_mode = bool(overrides.get("offline_mode"))
+        else:
+            self.offline_mode = settings.offline_mode
 
     async def auto_resolve_ollama_model(self) -> str:
         url = f"{self.ollama_url}/api/tags"
@@ -260,6 +281,36 @@ class GemmaClient:
             yield {"type": "token", "content": res["content"]}
         yield {"type": "done"}
 
+    def _format_google_messages_with_prompt_tools(
+        self,
+        messages: list[dict[str, Any]],
+        tools: Optional[list[dict[str, Any]]]
+    ) -> list[dict[str, Any]]:
+        formatted_msgs = []
+        for m in messages:
+            role = m.get("role", "user")
+            # OpenAI-compatible endpoints reject role='tool' without a matching tool_call_id
+            if role == "tool":
+                role = "user"
+            formatted_msgs.append({"role": role, "content": m.get("content", "")})
+
+        if tools:
+            tool_signatures = []
+            for t in tools:
+                fn = t.get("function", {})
+                tool_signatures.append(f"- {fn.get('name')}: {fn.get('description')}")
+            tool_instruction = (
+                "\n\nAVAILABLE TOOLS:\n" + "\n".join(tool_signatures) +
+                "\n\nTo call a tool, format your line exactly as: Tool Call: tool_name({\"arg\": \"val\"})\n"
+                "Example: Tool Call: search_files({\"query\": \"resume\"})"
+            )
+            if formatted_msgs and formatted_msgs[0]["role"] == "system":
+                formatted_msgs[0]["content"] += tool_instruction
+            else:
+                formatted_msgs.insert(0, {"role": "system", "content": tool_instruction})
+
+        return formatted_msgs
+
     async def _chat_google_ai(
         self,
         messages: list[dict[str, Any]],
@@ -270,7 +321,7 @@ class GemmaClient:
             return {
                 "status": "error",
                 "error_type": "missing_key",
-                "content": "Google AI Studio API Key not configured. Please add your key in Agent Settings.",
+                "content": "Google AI Studio API Key not configured. Please add your key in Agent Configuration.",
                 "tool_calls": [],
                 "usage": {"total_tokens": 0}
             }
@@ -280,19 +331,53 @@ class GemmaClient:
             "Authorization": f"Bearer {self.google_ai_key}",
             "Content-Type": "application/json"
         }
-        
-        formatted_msgs = [{"role": m.get("role", "user"), "content": m.get("content", "")} for m in messages]
-        payload = {"model": self.google_ai_model, "messages": formatted_msgs, "temperature": temperature}
+
+        # Convert role='tool' messages safely so Google's OpenAI endpoint never rejects orphan tool messages
+        base_msgs = []
+        for m in messages:
+            role = m.get("role", "user")
+            if role == "tool":
+                role = "user"
+            base_msgs.append({"role": role, "content": m.get("content", "")})
+
+        payload = {"model": self.google_ai_model, "messages": base_msgs, "temperature": temperature}
         if tools:
             payload["tools"] = tools
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=45.0) as client:
             try:
                 resp = await client.post(url, headers=headers, json=payload)
-                resp.raise_for_status()
+
+                # If native tool schema triggers 400 on Google AI Studio (e.g. Gemma or schema quirk),
+                # automatically retry using prompt-based tool declarations.
+                if resp.status_code == 400 and tools:
+                    print(f"[Google AI] HTTP 400 with native tools for '{self.google_ai_model}': {resp.text[:300]} — retrying with prompt-based tools.")
+                    fallback_msgs = self._format_google_messages_with_prompt_tools(messages, tools)
+                    fallback_payload = {
+                        "model": self.google_ai_model,
+                        "messages": fallback_msgs,
+                        "temperature": temperature
+                    }
+                    resp = await client.post(url, headers=headers, json=fallback_payload)
+
+                if resp.status_code >= 400:
+                    err_body = resp.text[:1000]
+                    hint = ""
+                    if resp.status_code in (400, 404) and self.google_ai_model == "gemma-4":
+                        hint = " Hint: 'gemma-4' is not a valid Google AI Studio model ID — open Agent Configuration and select e.g. 'gemini-3.8-flash' or 'gemini-2.5-flash'."
+                    return {
+                        "status": "error",
+                        "error_type": f"cloud_http_{resp.status_code}",
+                        "content": f"Google AI Studio HTTP {resp.status_code} (model '{self.google_ai_model}').{hint}",
+                        "last_error": err_body,
+                        "tool_calls": [],
+                        "usage": {"total_tokens": 0}
+                    }
+
                 data = resp.json()
                 choice = data["choices"][0]["message"]
-                
+                content = choice.get("content") or ""
+
                 tool_calls = []
                 if "tool_calls" in choice and choice["tool_calls"]:
                     for tc in choice["tool_calls"]:
@@ -308,10 +393,14 @@ class GemmaClient:
                             "name": fn.get("name"),
                             "arguments": args
                         })
+                elif content:
+                    extracted = self._extract_text_tool_calls(content)
+                    if extracted:
+                        tool_calls.extend(extracted)
 
                 return {
                     "status": "success",
-                    "content": choice.get("content") or "",
+                    "content": content,
                     "tool_calls": tool_calls,
                     "usage": data.get("usage", {"total_tokens": 0})
                 }
@@ -319,7 +408,8 @@ class GemmaClient:
                 return {
                     "status": "error",
                     "error_type": "cloud_error",
-                    "content": f"Google AI Studio Error: {str(e)}",
+                    "content": f"Google AI Studio Error (model '{self.google_ai_model}'): {str(e)}",
+                    "last_error": str(e),
                     "tool_calls": [],
                     "usage": {"total_tokens": 0}
                 }

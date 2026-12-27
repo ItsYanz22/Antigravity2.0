@@ -12,12 +12,14 @@ import {
   createNewChat,
   deleteChatSession,
   fetchSettings,
+  getStoredOverrides,
   streamChatMessage,
   confirmAction,
   uploadFile,
   ChatSession,
   Message,
-  ToolStepEvent
+  ToolStepEvent,
+  ClientConfigOverrides
 } from '../lib/api';
 
 export default function Home() {
@@ -30,8 +32,10 @@ export default function Home() {
 
   // Settings & Error State
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [provider, setProvider] = useState('ollama');
+  const [provider, setProvider] = useState('google_ai');
+  const [activeModel, setActiveModel] = useState<string>('');
   const [isOffline, setIsOffline] = useState(false);
+  const [clientOverrides, setClientOverrides] = useState<ClientConfigOverrides | null>(null);
 
   const [connectionError, setConnectionError] = useState<{
     message: string;
@@ -59,10 +63,20 @@ export default function Home() {
   }, []);
 
   const loadConfig = async () => {
+    const overrides = getStoredOverrides();
+    setClientOverrides(overrides);
     const data = await fetchSettings();
-    if (data) {
-      setProvider(data.gemma_provider || 'ollama');
-      setIsOffline(data.offline_mode || false);
+    const resolvedProvider = overrides?.provider || data?.gemma_provider || 'google_ai';
+    const resolvedOffline =
+      typeof overrides?.offline_mode === 'boolean'
+        ? overrides.offline_mode
+        : Boolean(data?.offline_mode);
+    setProvider(resolvedProvider);
+    setIsOffline(resolvedOffline);
+    if (resolvedProvider === 'ollama' || resolvedOffline) {
+      setActiveModel(overrides?.ollama_model || data?.ollama_model || 'gemma4:latest');
+    } else {
+      setActiveModel(overrides?.google_ai_model || data?.google_ai_model || 'gemini-3.8-flash');
     }
   };
 
@@ -166,7 +180,8 @@ export default function Home() {
       () => {
         setIsStreaming(false);
         loadHistory();
-      }
+      },
+      clientOverrides || getStoredOverrides()
     );
   };
 
@@ -228,6 +243,7 @@ export default function Home() {
         onNewChat={handleNewChat}
         onOpenSettings={() => setIsSettingsOpen(true)}
         provider={provider}
+        activeModel={activeModel}
         isOffline={isOffline}
       />
 

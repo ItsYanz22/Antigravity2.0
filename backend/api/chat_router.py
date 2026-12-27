@@ -10,6 +10,7 @@ from backend.database.session import get_db
 from backend.database.models import Chat, Message
 from backend.models.chat import ChatMessageRequest, ChatResponse, ChatCreateRequest, MessageSchema
 from backend.agent.agent_loop import agent_loop
+from backend.agent.gemma_client import set_request_overrides, reset_request_overrides
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
 session_locks: Dict[str, asyncio.Lock] = {}
@@ -88,11 +89,25 @@ async def send_message(req: ChatMessageRequest, db: AsyncSession = Depends(get_d
     db.add(user_msg)
     await db.commit()
 
+    overrides = {
+        "provider": req.provider,
+        "google_ai_model": req.google_ai_model,
+        "google_ai_api_key": req.google_ai_api_key,
+        "ollama_base_url": req.ollama_base_url,
+        "ollama_model": req.ollama_model,
+        "offline_mode": req.offline_mode,
+    }
+    overrides = {k: v for k, v in overrides.items() if v is not None and v != ""}
+
     async def locked_stream_generator():
         lock = get_session_lock(req.chat_id)
         async with lock:
-            async for chunk in agent_loop.run_chat_loop(req.chat_id, req.message, turn_id=turn_id):
-                yield chunk
+            token = set_request_overrides(overrides or None)
+            try:
+                async for chunk in agent_loop.run_chat_loop(req.chat_id, req.message, turn_id=turn_id):
+                    yield chunk
+            finally:
+                reset_request_overrides(token)
 
     return StreamingResponse(
         locked_stream_generator(),

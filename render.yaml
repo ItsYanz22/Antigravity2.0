@@ -10,7 +10,7 @@ services:
       - key: GEMMA_PROVIDER
         value: google_ai
       - key: GOOGLE_AI_MODEL
-        value: gemma-4
+        value: gemini-3.8-flash
       - key: DEMO_MODE
         value: "true"
       - key: GOOGLE_AI_API_KEY
